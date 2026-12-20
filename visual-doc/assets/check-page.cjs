@@ -23,8 +23,16 @@ async function check(browser, width, scheme) {
     await page.evaluate(() => document.fonts.ready);
     // 检查文档导航，不把演示控件里的嵌套 tab 当作独立章节。
     const navigation = page.locator('.tabs [role="tab"]');
-    const triggers = await navigation.count() ? navigation : page.locator('[role="tab"]');
-    tabs = await triggers.evaluateAll(ts => ts.map(t => t.dataset.panel || t.getAttribute('aria-controls')));
+    let triggers = await navigation.count() ? navigation : page.locator('[role="tab"]');
+    // 有的演示以页内链接切换章节。仅检查标有当前页的导航，避免点击普通正文链接。
+    if (!await triggers.count()) {
+      triggers = page.locator('nav:has(a[aria-current="page"][href^="#"]) > a[href^="#"]');
+    }
+    tabs = await triggers.evaluateAll(ts => ts.map(t => {
+      const target = t.dataset.panel || t.getAttribute('aria-controls');
+      if (target || t.getAttribute('role') === 'tab') return target;
+      return decodeURIComponent(t.getAttribute('href').slice(1));
+    }));
     const ids = new Set();
     for (const [index, name] of (tabs.length ? tabs : ['page']).entries()) {
       if (tabs.length) {
@@ -82,4 +90,3 @@ async function check(browser, width, scheme) {
   console.log(ok ? 'PASS' : 'FAIL');
   if (!ok) process.exitCode = 1;
 })().catch(e => { console.error(e.message); process.exitCode = 1; });
-
