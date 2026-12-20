@@ -50,9 +50,11 @@ async function check(browser, width, scheme) {
         return document.documentElement.scrollWidth - window.innerWidth;
       });
       if (overflow > 0) overflows[name] = overflow;
-      if (shotPrefix && width === 1000) {
+      if (shotPrefix) {
         const safeName = name.replace(/[^\p{L}\p{N}_-]/gu, '_');
-        await page.screenshot({ path: shotPrefix + '-' + safeName + '-' + scheme + '.png', fullPage: true });
+        // 沿用已有的桌面截图名，手机截图附上视口宽度。
+        const suffix = width === 1000 ? '' : '-' + width;
+        await page.screenshot({ path: shotPrefix + '-' + safeName + '-' + scheme + suffix + '.png', fullPage: true });
       }
     }
     brokenAnchors = await page.$$eval('a[href^="#"]', links =>
