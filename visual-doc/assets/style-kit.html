@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图解文档组件</title>
+<!--
+  图解文档组件提供颜色 token、版式、图、清单、界面示意和页签导航脚本。
+  按需取用组件，结构按文档自己的内容组织，不照搬本页的页签。
+  页签的 data-panel 对应 section.tpanel 的 id（不叫 .panel，免得和原型里的面板撞名）。页内链接写 href="#锚点"，脚本会切页签、展开折叠块、显示「返回」。
+-->
+<style>
+:root{
+  --bg:#fbfaf8;--surface:#ffffff;--surface-2:#f3f1ed;--text:#1f1d1a;--muted:#6b665e;--border:#e4e0d8;
+  --accent:#2f5bd3;--accent-soft:#e8eefc;--good:#1f7a4d;--good-soft:#e6f4ec;--warn:#9a5b00;--warn-soft:#fdf1dc;
+  --bad:#b3261e;--bad-soft:#fbe9e7;--ext:#b35400;--ext-soft:#fdebd9;--store:#5b4bb7;--store-soft:#eeebfa;--code:#f1eee8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16171a;--surface:#1e2024;--surface-2:#25282d;--text:#ecebe8;--muted:#a19d95;--border:#33363c;
+    --accent:#8aa8ff;--accent-soft:#1f2a45;--good:#6fd3a0;--good-soft:#173528;--warn:#f0b45a;--warn-soft:#3a2c14;
+    --bad:#ff8a80;--bad-soft:#3d1d1b;--ext:#ffb070;--ext-soft:#3d2a17;--store:#b9adff;--store-soft:#29254a;--code:#2a2d33;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16171a;--surface:#1e2024;--surface-2:#25282d;--text:#ecebe8;--muted:#a19d95;--border:#33363c;
+  --accent:#8aa8ff;--accent-soft:#1f2a45;--good:#6fd3a0;--good-soft:#173528;--warn:#f0b45a;--warn-soft:#3a2c14;
+  --bad:#ff8a80;--bad-soft:#3d1d1b;--ext:#ffb070;--ext-soft:#3d2a17;--store:#b9adff;--store-soft:#29254a;--code:#2a2d33;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif}
+main{max-width:960px;margin:0 auto;padding:36px 16px 80px}
+[id]{scroll-margin-top:64px}
+h1{font-size:28px;line-height:1.3;margin:0 0 6px}
+h2{font-size:20px;margin:40px 0 12px}
+h3{font-size:16px;margin:24px 0 8px}
+p{margin:8px 0}
+a{color:var(--accent)}
+code{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:4px;word-break:break-word}
+ul,ol{padding-left:22px;margin:8px 0}
+li{margin:3px 0}
+.meta{color:var(--muted);font-size:13.5px}
+.lead{font-size:16px;margin:14px 0 0}
+.small{font-size:13px}
+.muted{color:var(--muted)}
+.sect-lead{font-size:14px;color:var(--muted);margin:2px 0 8px}
+.ask{color:var(--muted);font-size:13.5px;margin:18px 0 0}
+
+/* 页签、跳转落点、返回按钮 */
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:2px;background:var(--bg);border-bottom:1px solid var(--border);margin:22px -16px 0;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{appearance:none;border:0;background:none;margin:0;padding:13px 9px 11px;font:inherit;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button:hover{color:var(--text)}
+.tabs button[aria-selected="true"]{color:var(--text);font-weight:600;border-bottom-color:var(--accent)}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
+.tabs .tsep{flex:none;width:1px;margin:12px 4px;background:var(--border)}
+.tpanel{padding-top:6px}
+.tpanel[hidden]{display:none}
+.tpanel > h2:first-child{margin-top:22px}
+.flash{animation:flash 1.8s ease-out}
+@keyframes flash{0%,40%{background:var(--accent-soft);box-shadow:0 0 0 4px var(--accent-soft)}100%{background:transparent;box-shadow:0 0 0 4px transparent}}
+.backlink{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:10;font:inherit;font-size:14px;font-weight:600;padding:9px 16px;border-radius:999px;border:1px solid var(--accent);background:var(--surface);color:var(--accent);box-shadow:0 4px 16px rgba(0,0,0,.15);cursor:pointer;max-width:calc(100vw - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.backlink[hidden]{display:none}
+
+/* 卡片、数字、标签 */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.ct{font-weight:600;margin:0 0 2px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.kpi .v{font-size:25px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:14px;font-weight:600;color:var(--muted)}
+.kpi .l{font-size:13px;color:var(--muted);margin-top:2px}
+.tag{display:inline-block;font-size:12px;line-height:1.6;padding:0 8px;border-radius:999px;font-weight:600;vertical-align:1px;white-space:nowrap}
+.t-done{background:var(--good-soft);color:var(--good)}
+.t-open{background:var(--bad-soft);color:var(--bad)}
+.t-rec{background:var(--accent-soft);color:var(--accent)}
+.who{display:inline-block;font-size:12px;padding:0 8px;border-radius:6px;background:var(--surface-2);color:var(--muted);border:1px solid var(--border);white-space:nowrap}
+.yes,.no,.mid{font-weight:600}
+.yes{color:var(--good)}.no{color:var(--bad)}.mid{color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-flex;padding:4px 9px;border-radius:7px;background:var(--surface);border:1px solid var(--border);font-size:13px;font-weight:600}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:10px 0}
+.gloss div{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px}
+.gloss b{display:block;font-size:13.5px}
+details{margin:8px 0 14px}
+details > summary{cursor:pointer;color:var(--accent);font-size:13.5px}
+details[open] > summary{margin-bottom:6px}
+
+/* 对照示例与事件时间线 */
+.sample-control{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+.sample-control select{font:inherit;background:var(--surface);color:var(--text);padding:6px 10px;border:1px solid var(--border);border-radius:7px}
+.events{list-style:none;padding:0;margin:12px 0}
+.events li{position:relative;display:grid;grid-template-columns:86px minmax(0,1fr);gap:12px;padding:0 0 17px;margin:0}
+.events li:not(:last-child)::after{content:"";position:absolute;left:84px;top:13px;bottom:-9px;border-left:1px solid var(--border)}
+.events li::before{content:"";position:absolute;left:81px;top:9px;width:7px;height:7px;background:var(--accent);border-radius:50%}
+.events time{font-size:13px;font-variant-numeric:tabular-nums;padding-top:2px;color:var(--muted)}
+.events span{display:block;color:var(--muted);font-size:13px}
+
+/* 表格自己横向滚动，页面不滚 */
+.tbl{width:100%;overflow-x:auto;margin:10px 0}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px;background:var(--surface)}
+th,td{border:1px solid var(--border);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--surface-2);font-weight:600}
+.qb td:first-child,.qb td:last-child{white-space:nowrap}
+.qb td:first-child{font-weight:600}
+
+/* 内联 SVG 图 */
+.dgw{overflow-x:auto;margin:10px 0 16px;-webkit-overflow-scrolling:touch}
+.dg{display:block;width:100%;min-width:660px;height:auto}
+.dg text{fill:var(--text);font-size:13px}
+.dg .tm{fill:var(--muted);font-size:11.5px}
+.dg .tb{font-weight:700}
+.dg .b{fill:var(--surface);stroke:var(--border);stroke-width:1.2}
+.dg .us{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.1}
+.dg .ext{fill:var(--ext-soft);stroke:var(--ext);stroke-width:1.1}
+.dg .store{fill:var(--store-soft);stroke:var(--store);stroke-width:1.1}
+.dg .ok{fill:var(--good-soft);stroke:var(--good);stroke-width:1.1}
+.dg .bad{fill:var(--bad-soft);stroke:var(--bad);stroke-width:1.1}
+.dg .ln{stroke:var(--muted);stroke-width:1.5;fill:none}
+.dg .dash{stroke-dasharray:5 4}
+.dg .lbl{fill:var(--muted);font-size:11px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.dg .lane-t{fill:var(--muted);font-size:11.5px;font-weight:700;letter-spacing:.5px}
+
+/* 界面示意（固定浅色，模拟产品界面） */
+.mkgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:14px 0}
+.mkfig{margin:0}
+.mkfig figcaption{font-size:13px;color:var(--muted);margin-top:6px}
+.mkfig figcaption b{color:var(--text);margin-right:6px}
+.mkf{background:#f4f4f5;border:1px solid var(--border);border-radius:12px;padding:22px 16px;display:flex;justify-content:center;align-items:center;min-height:280px}
+.mkf.mk-dim{background:linear-gradient(rgba(9,9,11,.45),rgba(9,9,11,.45)),#e4e4e7}
+.mk{--fg:hsl(224 71.4% 4.1%);--mf:hsl(220 8.9% 46.1%);--bd:rgba(0,0,0,.08);--bdh:rgba(0,0,0,.12);--pr:hsl(220.9 39.3% 11%);--sec:hsl(220 14.3% 95.9%);color:var(--fg);font:13.5px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;text-align:left}
+.mk code{background:none;padding:0;color:inherit}
+.mk-card{background:#fff;border:1px solid var(--bd);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.mk-panel{width:100%;max-width:340px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.mk-title{font-weight:600;font-size:15px}
+.mk-row{display:flex;flex-direction:column;gap:6px}
+.mk-label{font-size:13px;font-weight:500}
+.mk-input{min-height:34px;border:1px solid var(--bdh);border-radius:6px;padding:4px 10px;display:flex;align-items:center;gap:8px;background:#fff;font-size:13px}
+.mk-sep{height:1px;background:var(--bd)}
+.mk-switchrow{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.mk-muted{color:var(--mf);font-size:12.5px}
+.mk-switch{width:36px;height:20px;border-radius:999px;background:var(--pr);position:relative;flex:none}
+.mk-switch::after{content:"";position:absolute;top:2px;left:18px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.mk-switch.off{background:#e4e4e7}.mk-switch.off::after{left:2px}
+.mk-note{background:var(--sec);border-radius:6px;padding:8px 10px;font-size:12.5px;color:var(--mf)}
+.mk-foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.mk-btn{height:32px;padding:0 14px;border-radius:6px;font-size:13px;font-weight:500;border:1px solid var(--bdh);background:#fff;display:inline-flex;align-items:center;color:var(--fg)}
+.mk-btn.pri{background:var(--pr);border-color:var(--pr);color:#fff}
+.mk-dialog{width:100%;max-width:380px;padding:20px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.mk-dtitle{font-weight:600;font-size:16px}
+.mk-dbody{font-size:13.5px;color:var(--mf)}.mk-dbody b{color:var(--fg)}
+.mk-list{margin:0;padding-left:18px;font-size:13px;color:var(--mf)}
+
+/* 进度与清单 */
+.road{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 10px}
+.rd{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:inherit;text-decoration:none}
+.rd:hover{border-color:var(--accent)}
+.rd:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:14px;color:var(--muted);font-size:13px}
+.rd b{font-size:15px}
+.rd .who{align-self:flex-start}
+.rn,.sn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--text);color:var(--surface);font-size:12px;font-weight:700}
+.sn{margin-right:8px;vertical-align:2px}
+.rs{font-size:12.5px;color:var(--muted);line-height:1.45;flex:1}
+.rp{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);min-height:14px}
+.rp i{flex:1;height:5px;border-radius:3px;background:var(--border);overflow:hidden}
+.rp i b{display:block;height:100%;background:var(--good)}
+.gate{font-size:13.5px;padding:9px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border)}
+.gate b{margin-right:8px}
+.cklist{display:grid;grid-template-columns:1fr;gap:6px;margin:0 0 12px}
+.ck{display:flex;align-items:flex-start;gap:9px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:13.5px;line-height:1.45}
+.ck .bx{flex:0 0 18px;height:18px;border-radius:50%;border:2px solid var(--muted);margin-top:1px;display:grid;place-items:center;font-size:10.5px;font-weight:700;color:var(--muted)}
+.ck.done .bx{background:var(--good);border-color:var(--good);color:var(--surface);font-size:11px}
+.ck.done .ckt{color:var(--muted)}
+.ck .ckt b{font-size:12px;color:var(--muted);margin-right:6px}
+.ck .blk{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.ck .who{margin-left:auto;flex:0 0 auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:10px 0 14px}
+.tile{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);min-width:0}
+.tile .tl{font-size:12.5px;font-weight:600}
+.tile .tv{font-size:14px;overflow-wrap:anywhere}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12.5px;margin-top:8px}
+.flow span{padding:3px 8px;border-radius:6px;background:var(--accent-soft)}
+.flow em{font-style:normal;color:var(--muted)}
+
+@media (max-width:760px){
+  .grid2,.mkgrid{grid-template-columns:1fr}
+  .road{grid-template-columns:1fr 1fr}.rd::after{display:none}
+}
+.kit{margin:36px 0 6px;padding-top:10px;border-top:1px dashed var(--border);font-size:12.5px;color:var(--muted)}
+.kit b{color:var(--text);margin-right:8px;font-size:13px}
+.tpanel > .kit:first-child{border-top:0;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" style="fill:var(--muted)"/></marker>
+</defs></svg>
+
+<h1>图解文档组件</h1>
+<div class="meta">按需列出日期、适用范围、版本和相关资料</div>
+<p class="lead">先用一句话说明读者最需要知道的结论。</p>
+
+<nav class="tabs" role="tablist" aria-label="章节">
+<button role="tab" id="t-text" data-panel="text" aria-controls="text">版式</button>
+<button role="tab" id="t-diagram" data-panel="diagram" aria-controls="diagram">图</button>
+<button role="tab" id="t-evidence" data-panel="evidence" aria-controls="evidence">教程与证据</button>
+<button role="tab" id="t-decide" data-panel="decide" aria-controls="decide">决策与清单</button>
+<button role="tab" id="t-ui" data-panel="ui" aria-controls="ui">界面示意</button>
+</nav>
+
+<!-- ============ 版式 ============ -->
+<section class="tpanel" id="text" role="tabpanel" aria-labelledby="t-text">
+<div class="kit"><b>页签</b>文档长、读者关心的东西不同时才分页签，按读者要找的东西命名。短文档一页到底。分组之间用 <code>.tsep</code> 分隔。</div>
+
+<div class="kit"><b>数字卡</b>显示需要记住的数字，带单位和一句含义。</div>
+<div class="kpis">
+  <div class="kpi"><div class="v">0 <small>跳</small></div><div class="l">数字说明什么</div></div>
+  <div class="kpi"><div class="v">≈ 10 <small>秒</small></div><div class="l">数字说明什么</div></div>
+  <div class="kpi"><div class="v">1 <small>个</small></div><div class="l">数字说明什么</div></div>
+</div>
+
+<div class="kit"><b>结论 + 折叠的推理</b>标题下一行灰字写结论。推理、依据和数据放进折叠块。</div>
+<h2 id="why">小节标题</h2>
+<p class="sect-lead">结论一句话，理由一句话。</p>
+<details id="why-detail"><summary>推理和依据</summary>
+<ul class="small"><li>核实实现时标注文件、函数和版本</li><li>观测数据包含日期、样本、单位和统计口径</li></ul>
+</details>
+
+<div class="kit"><b>规格卡片</b>代替长段落，每张一个要点。</div>
+<div class="grid2">
+  <div class="card"><div class="ct">要点</div><p class="small">一两句。</p></div>
+  <div class="card"><div class="ct">要点</div><p class="small">一两句。</p></div>
+</div>
+
+<div class="kit"><b>得失标签</b>一个选择得到什么（✓）、要接受什么（!）、做不到什么（✗）。</div>
+<div class="chips">
+<span class="chip"><span class="yes">✓</span>&nbsp;得到的</span><span class="chip"><span class="mid">!</span>&nbsp;要接受的代价</span><span class="chip"><span class="no">✗</span>&nbsp;做不到的</span>
+</div>
+
+<div class="kit"><b>状态标签和负责人</b>用于区分决策状态。</div>
+<p><span class="tag t-done">已定</span> <span class="tag t-open">待定</span> <span class="tag t-rec">建议</span> <span class="who">负责人</span></p>
+
+<div class="kit"><b>名词表</b>一个概念全文只用一个叫法，易混的在这里区分。</div>
+<details id="glossary"><summary>名词</summary>
+<div class="gloss">
+  <div><b>术语 A</b>定义，以及和术语 B 的区别</div>
+  <div><b>术语 B</b>定义</div>
+</div>
+</details>
+
+<div class="kit"><b>页内链接</b>跨页签和折叠块跳转时自动展开、高亮落点并显示「返回」。可以试试<a href="#lane">泳道图</a>、<a href="#why-detail">折叠的推理</a>。</div>
+</section>
+
+<!-- ============ 图 ============ -->
+<section class="tpanel" id="diagram" role="tabpanel" aria-labelledby="t-diagram" hidden>
+<div class="kit" id="lane"><b>泳道架构图</b>每条泳道一类路径，框内写职责，线上写交互。</div>
+<div class="dgw"><svg class="dg" viewBox="0 0 900 250" role="img" aria-label="泳道架构图示例">
+<text x="16" y="18" class="lane-t">请求路径</text>
+<rect x="16" y="34" width="110" height="52" rx="8" class="b"/><text x="71" y="65" text-anchor="middle" class="tb">用户</text>
+<rect x="190" y="34" width="220" height="52" rx="8" class="us"/><text x="300" y="56" text-anchor="middle" class="tb">应用组件</text><text x="300" y="74" text-anchor="middle" class="tm">职责一句话</text>
+<rect x="474" y="34" width="200" height="52" rx="8" class="ext"/><text x="574" y="56" text-anchor="middle" class="tb">外部服务</text><text x="574" y="74" text-anchor="middle" class="tm">职责一句话</text>
+<line x1="126" y1="60" x2="188" y2="60" class="ln" marker-end="url(#ar)"/>
+<line x1="410" y1="60" x2="472" y2="60" class="ln" marker-end="url(#ar)"/><text x="441" y="52" text-anchor="middle" class="lbl">交互</text>
+<text x="16" y="128" class="lane-t">后台</text>
+<rect x="190" y="144" width="220" height="52" rx="8" class="us"/><text x="300" y="166" text-anchor="middle" class="tb">后台任务</text><text x="300" y="184" text-anchor="middle" class="tm">队列 · 重试</text>
+<rect x="474" y="144" width="200" height="52" rx="8" class="store"/><text x="574" y="166" text-anchor="middle" class="tb">存储</text><text x="574" y="184" text-anchor="middle" class="tm">放什么</text>
+<line x1="410" y1="170" x2="472" y2="170" class="ln" marker-end="url(#ar)"/>
+<line x1="574" y1="144" x2="574" y2="88" class="ln dash" marker-end="url(#ar)"/><text x="582" y="120" class="lbl">同步</text>
+<text x="190" y="230" class="tm">图下补充适用范围和未画出的边界。</text>
+</svg></div>
+
+<div class="kit"><b>状态流转</b>适用于状态切换。标明触发事件，颜色与文字共同表示状态。</div>
+<div class="dgw"><svg class="dg" viewBox="0 0 900 100" role="img" aria-label="状态流转示例">
+<rect x="16" y="26" width="160" height="48" rx="8" class="b"/><text x="96" y="55" text-anchor="middle" class="tb">状态 1</text>
+<rect x="260" y="26" width="160" height="48" rx="8" class="ok"/><text x="340" y="55" text-anchor="middle" class="tb">状态 2</text>
+<rect x="504" y="26" width="160" height="48" rx="8" class="bad"/><text x="584" y="55" text-anchor="middle" class="tb">状态 3</text>
+<line x1="176" y1="50" x2="258" y2="50" class="ln" marker-end="url(#ar)"/><text x="217" y="42" text-anchor="middle" class="lbl">事件</text>
+<line x1="420" y1="50" x2="502" y2="50" class="ln" marker-end="url(#ar)"/><text x="461" y="42" text-anchor="middle" class="lbl">事件</text>
+</svg></div>
+
+<div class="kit"><b>步骤流</b>排查或操作顺序，一行一条。</div>
+<div class="grid2">
+<div class="card"><div class="ct">现象</div><div class="flow"><span>先查</span><em>→</em><span>再做</span><em>→</em><span>确认</span></div></div>
+</div>
+</section>
+
+<!-- ============ 教程、调研与复盘 ============ -->
+<section class="tpanel" id="evidence" role="tabpanel" aria-labelledby="t-evidence" hidden>
+<div class="kit" id="experiment"><b>对照示例</b>一次改变一个条件。把结论、图示和适用边界放在输入旁边。</div>
+<div class="card" id="batch-example">
+  <div class="ct">处理 12 项任务，要分几批？</div>
+  <p class="small muted">示例假设每批同时开始，全部结束后才开始下一批。数字是示例。</p>
+  <label class="sample-control">每批最多处理
+    <select aria-label="每批最多处理的任务数"><option value="2">2 项</option><option value="4" selected>4 项</option><option value="6">6 项</option></select>
+  </label>
+  <div class="flow" aria-hidden="true" data-sequence></div>
+  <p aria-live="polite" class="small" data-result></p>
+  <details><summary>为什么批数不能直接代表总耗时？</summary>
+    <p class="small">每一批都要等其中最慢的任务。耗时还取决于任务时长和并发时的资源竞争。</p>
+  </details>
+</div>
+<script>
+(function(){
+  const root=document.getElementById('batch-example');
+  const select=root.querySelector('select');
+  function draw(){
+    const size=Number(select.value), count=Math.ceil(12/size);
+    const line=root.querySelector('[data-sequence]');
+    line.replaceChildren();
+    for(let i=0;i<count;i++){
+      if(i)line.append(' → ');
+      const batch=document.createElement('span');
+      batch.textContent='第 '+(i+1)+' 批 · '+Math.min(size,12-i*size)+' 项';
+      line.append(batch);
+    }
+    root.querySelector('[data-result]').textContent='每批最多 '+size+' 项，12 项任务共需 '+count+' 批。';
+  }
+  select.addEventListener('change',draw);draw();
+})();
+</script>
+<div class="kit"><b>同口径比较</b>在同一个问题下写明出处和局限，未知项单独标出。</div>
+<div class="tbl"><table>
+<thead><tr><th>比较指标</th><th>候选 A</th><th>候选 B</th><th>依据与边界</th></tr></thead>
+<tbody><tr><th>每批容量</th><td>2 项</td><td>4 项</td><td>示例设定</td></tr>
+<tr><th>所需批数</th><td>6 批</td><td>3 批</td><td>固定 12 项，按容量向上取整</td></tr>
+<tr><th>实际耗时</th><td>未测</td><td>未测</td><td>缺少每批的计时记录</td></tr></tbody>
+</table></div>
+<div class="kit"><b>事件时间线</b>示例数据。按同一时区记录观察、依据与影响，原因单独验证。</div>
+<ol class="events">
+  <li><time>09:12 UTC</time><div><b>出现积压</b><span>队列记录出现待处理任务。此时原因未知。</span></div></li>
+  <li><time>09:18 UTC</time><div><b>恢复消费</b><span>处理日志再次出现成功记录。仍需检查存量任务。</span></div></li>
+  <li><time>09:24 UTC</time><div><b>积压清零</b><span>队列深度回到零。另核对失败和重复处理的任务。</span></div></li>
+</ol>
+</section>
+
+<!-- ============ 决策与清单 ============ -->
+<section class="tpanel" id="decide" role="tabpanel" aria-labelledby="t-decide" hidden>
+<div class="kit"><b>决策一览</b>要拍板的事集中在一处。编号只作链接。问题用文字写，决策变化时记录原方案和原因。</div>
+<div class="tbl"><table class="qb">
+<tr><th>编号</th><th>问题</th><th>结论</th><th>定于</th></tr>
+<tr><td><a href="#why">D1</a></td><td>用文字写的问题</td><td>结论 + 一行理由</td><td>MM-DD</td></tr>
+<tr><td>D2</td><td>还没定的问题</td><td><span class="tag t-open">待定</span> 推荐…，代价…，最晚 MM-DD 定</td><td>—</td></tr>
+<tr><td>D3</td><td>改过的问题</td><td>新结论与放弃原方案的原因</td><td>MM-DD</td></tr>
+</table></div>
+
+<div class="kit"><b>场景对比</b>两种方案的差别落到用户看到的结果上。</div>
+<div class="tbl"><table>
+<tr><th>场景</th><th>方案 A</th><th>方案 B</th></tr>
+<tr><td>复制到别处</td><td><span class="yes">✓</span> 用户看到的结果</td><td><span class="no">✗</span> 用户看到的结果</td></tr>
+<tr><td>删除后</td><td><span class="yes">✓</span> …</td><td><span class="mid">!</span> …</td></tr>
+</table></div>
+
+<div class="kit"><b>阶段路线</b>分几段、每段的进度和负责人。下面一行写还剩什么。</div>
+<div class="road">
+<a class="rd" href="#checks"><span class="rn">1</span><b>阶段</b><span class="rs">剩什么</span><span class="rp"><i><b style="width:100%"></b></i>2 / 2</span><span class="who">负责人</span></a>
+<a class="rd" href="#checks"><span class="rn">2</span><b>阶段</b><span class="rs">剩什么</span><span class="rp"><i><b style="width:50%"></b></i>1 / 2</span><span class="who">负责人</span></a>
+<a class="rd" href="#checks"><span class="rn">3</span><b>阶段</b><span class="rs">剩什么</span><span class="rp"><i><b style="width:0%"></b></i>0 / 3</span><span class="who">负责人</span></a>
+</div>
+<div class="gate"><b>还剩</b>① … ② …</div>
+
+<div class="kit" id="checks"><b>编号清单</b>按执行顺序，一行一个可执行动作。完成的标 ✓ 并写日期和结论，未完成的写阻塞什么。</div>
+<div class="cklist">
+<div class="ck done"><span class="bx">✓</span><span class="ckt"><b>C1</b>确认了什么（MM-DD · 数字结论）</span><span class="who">负责人</span></div>
+<div class="ck"><span class="bx">2</span><span class="ckt"><b>C2</b>要做什么<span class="blk">阻塞什么，最晚何时</span></span><span class="who">负责人</span></div>
+</div>
+
+<div class="kit"><b>指标卡</b>告警、上限这类「名字 + 阈值」。</div>
+<div class="tiles">
+<div class="tile"><span class="tl">名字</span><span class="tv">阈值或数值</span></div>
+<div class="tile"><span class="tl">名字</span><span class="tv">阈值或数值</span></div>
+</div>
+</section>
+
+<!-- ============ 界面示意 ============ -->
+<section class="tpanel" id="ui" role="tabpanel" aria-labelledby="t-ui" hidden>
+<div class="kit"><b>界面示意</b>用 CSS 画，此处模拟浅色产品界面。每张图带编号说明，注明「示意图，数字是示例」。弹窗写明数量和后果。</div>
+<p class="ask">示意图，数字是示例。</p>
+<div class="mkgrid">
+<figure class="mkfig">
+<div class="mkf"><div class="mk mk-card mk-panel">
+  <div class="mk-title">设置面板</div>
+  <div class="mk-row"><div class="mk-label">名称</div><div class="mk-input">值</div></div>
+  <div class="mk-sep"></div>
+  <div class="mk-switchrow"><div><div class="mk-label">开关</div><div class="mk-muted">开启后会怎样</div></div><span class="mk-switch"></span></div>
+  <div class="mk-note">进度 96 / 128 · 2 个失败</div>
+  <div class="mk-foot"><span class="mk-btn">取消</span><span class="mk-btn pri">保存</span></div>
+</div></div>
+<figcaption><b>1 · 入口</b>谁能看到、什么时候刷新</figcaption>
+</figure>
+<figure class="mkfig">
+<div class="mkf mk-dim"><div class="mk mk-card mk-dialog">
+  <div class="mk-dtitle">确认操作？</div>
+  <div class="mk-dbody">会影响 <b>128 个对象</b>，以及后果。</div>
+  <ul class="mk-list"><li>后果一</li><li>收不回的部分</li></ul>
+  <div class="mk-foot"><span class="mk-btn">取消</span><span class="mk-btn pri">确认</span></div>
+</div></div>
+<figcaption><b>2 · 确认</b>写明数量和后果</figcaption>
+</figure>
+</div>
+</section>
+
+<p class="meta" style="margin-top:40px">延伸阅读 · 原始资料与相关文档</p>
+</main>
+<script>
+(function(){
+  var bar=document.querySelector('.tabs');if(!bar)return;
+  var tabs=[].slice.call(bar.querySelectorAll('[role=tab]'));if(!tabs.length)return;
+  function setHash(h){try{history.replaceState(null,'',h)}catch(e){}}
+  function show(id){tabs.forEach(function(t){var on=t.dataset.panel===id;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;document.getElementById(t.dataset.panel).hidden=!on})}
+  function toTop(){var y=bar.offsetTop;if(window.scrollY>y)window.scrollTo(0,y)}
+  // 跳转目标在折叠块里时展开，落点闪一下
+  function reveal(el){for(var d=el;d;d=d.parentElement)if(d.tagName==='DETAILS')d.open=true}
+  function flash(el){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+  function go(hash){
+    var el=hash&&hash.length>1&&document.getElementById(decodeURIComponent(hash.slice(1)));
+    var p=el&&el.closest('.tpanel');if(!p)return false;
+    show(p.id);if(el===p){toTop();return true}
+    reveal(el);el.scrollIntoView();flash(el.tagName==='DETAILS'?el.querySelector('summary')||el:el);return true;
+  }
+  // 点页内链接后显示「返回」，回到点击的位置
+  var back=document.createElement('button'),from=null,fromHash='';
+  back.type='button';back.className='backlink';back.hidden=true;document.body.appendChild(back);
+  back.addEventListener('click',function(){
+    if(!from)return;var a=from;from=null;back.hidden=true;
+    show(a.closest('.tpanel').id);setHash(fromHash);reveal(a);a.scrollIntoView({block:'center'});flash(a);a.focus({preventScroll:true});
+  });
+  tabs.forEach(function(t,i){
+    t.addEventListener('click',function(){from=null;back.hidden=true;show(t.dataset.panel);setHash('#'+t.dataset.panel);toTop()});
+    t.addEventListener('keydown',function(e){
+      var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d)return;
+      var n=tabs[(i+d+tabs.length)%tabs.length];n.focus();n.click();e.preventDefault();
+    });
+  });
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;
+    var h=a.getAttribute('href'),src=a.closest('.tpanel');if(!src||!go(h))return;
+    e.preventDefault();fromHash=location.hash||'#'+src.id;setHash(h);
+    if(a.closest('.tabs')||document.getElementById(decodeURIComponent(h.slice(1))).classList.contains('tpanel')){from=null;back.hidden=true;return;}
+    from=a;back.textContent='← 返回「'+document.querySelector('[data-panel="'+src.id+'"]').textContent+'」';back.hidden=false;
+  });
+  if(!go(location.hash))show(tabs[0].dataset.panel);
+})();
+</script>
+</body>
+</html>

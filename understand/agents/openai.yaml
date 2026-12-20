@@ -1,0 +1,4 @@
+interface:
+  display_name: "理解万物"
+  short_description: "从问题的前提和关键区别出发，用合适的图解、例子与反例建立理解"
+  default_prompt: "用 $understand 帮我理解这个问题，从它成立的条件讲起，用适合的图解和一个新例子检验我的理解。"

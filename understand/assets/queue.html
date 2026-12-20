@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>排队，究竟在排什么？ · 理解万物</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --paper:#f9f8f3; --ink:#202e2d; --muted:#51635e; --hair:#cdd5cd;
+  --panel:#f0f2e9; --sheet:#fffefa; --green:#116552; --soft:#d3e7dd;
+  --rust:#a24222; --warm:#f8e2ce; --accent:#b84724; --on:#fff;
+  --serif:"Songti SC","STSong","Noto Serif CJK SC",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC",sans-serif;
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --paper:#16201e; --ink:#eff4e9; --muted:#bdccc4; --hair:#43564f;
+    --panel:#202e2b; --sheet:#1b2926; --green:#85dfbd; --soft:#244c42;
+    --rust:#ffb28b; --warm:#513527; --accent:#ffa27b; --on:#123229;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 var(--sans);font-variant-numeric:tabular-nums}
+main{width:min(1060px,91%);margin:0 auto;padding:clamp(22px,4vw,54px) 0}
+h1,h2,h3,p,figure{margin:0}
+a{color:var(--green);text-underline-offset:4px}
+button,input,summary{font:inherit;color:inherit;cursor:pointer}
+button{border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--ink);padding-bottom:15px}
+.logo{color:var(--green);width:38px;height:31px}
+header b{letter-spacing:.11em;font-size:17px}
+header span{color:var(--muted);font-size:14px}
+header span:last-child{margin-left:auto;letter-spacing:.08em}
+h1,h2,h3{font-family:var(--serif);text-wrap:balance;line-height:1.4}
+h1{font-size:clamp(30px,4.3vw,48px);margin:26px 0 10px;font-weight:700;letter-spacing:-.015em}
+.lead{font-size:clamp(15px,1.8vw,18px);color:var(--muted);max-width:46em}
+nav{display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0 30px;border-bottom:1px solid var(--hair)}
+nav a{display:flex;align-items:center;gap:12px;justify-content:center;padding:14px 4px;color:var(--muted);text-decoration:none;font-weight:500;position:relative}
+nav a[aria-current],nav a:hover{color:var(--green)}
+nav a[aria-current]{font-weight:700}
+nav a[aria-current]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--green)}
+nav small{font-family:Georgia,serif;font-style:italic;font-size:17px}
+h2{font-size:clamp(23px,2.8vw,31px);margin-bottom:9px}
+.intro{margin-bottom:20px;max-width:57em}
+.spread{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(0,1fr);gap:clamp(26px,4.2vw,54px);align-items:start}
+figure{background:var(--panel);padding:clamp(16px,2.3vw,28px);border-radius:17px}
+aside{padding:8px 0 0}
+.kicker{font-weight:650;font-size:13px;color:var(--rust);letter-spacing:.12em;display:flex;align-items:center;gap:10px}
+.kicker::before{width:22px;content:"";background:currentColor;height:2px}
+h3{font-size:clamp(21px,2.1vw,25px);color:var(--green);margin:10px 0 12px}
+aside p{font-size:16px;line-height:1.8}
+.note{margin-top:16px;padding-top:16px;color:var(--muted);border-top:1px solid var(--hair);font-size:15px}
+.note b{color:var(--ink)}
+details{border-top:1px solid var(--hair);margin-top:24px;padding:2px 0}
+summary{color:var(--green);font-weight:550;line-height:1.5;padding:14px 0}
+details p{max-width:52em;color:var(--muted);padding:0 0 12px}
+details p:last-child{padding-bottom:5px}
+fieldset{display:flex;align-items:center;gap:14px;border:0;padding:0;margin:0;min-width:0}
+legend{float:left;width:4em;padding:0;font-size:15px;line-height:44px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:5px;flex:1}
+.choice{position:relative;text-align:center;display:grid;align-items:stretch}
+.choice input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
+.choice span{color:var(--muted);background:var(--sheet);display:grid;place-items:center;font-size:15px;padding:6px;min-height:44px;line-height:1.4;border-radius:8px}
+.choice input:checked+span{background:var(--green);color:var(--on);font-weight:650}
+.choice input:hover+span{box-shadow:inset 0 0 0 1px var(--green)}
+.choice input:focus-visible{outline:0}
+.choice input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+fieldset+fieldset{margin-top:10px}
+figcaption,.caption{font-size:14px;color:var(--muted);line-height:1.6}
+figcaption{margin-top:14px}
+strong,output{color:var(--green);font-weight:650}
+.scene{position:relative;min-height:202px;margin:0 0 20px;border-bottom:1px solid var(--hair)}
+.sign{text-align:center;position:relative;z-index:1;font-size:15px;font-weight:650;letter-spacing:.04em;color:var(--green)}
+.sign::before,.sign::after{display:inline-block;width:11%;border-bottom:1px solid var(--hair);vertical-align:middle;margin:0 13px;content:""}
+.person{width:22%;position:absolute;display:grid;justify-items:center;align-items:center;top:54%;transform:translate(-50%,-50%);color:var(--green);transition:top .38s ease,left .38s ease}
+.person:nth-of-type(even){color:var(--rust)}
+.person svg{width:clamp(48px,7vw,65px);height:auto;overflow:visible}
+.person b{font-size:14px;font-weight:500;color:var(--ink);margin-top:3px}
+.person .ticket{border-radius:4px;letter-spacing:.035em;background:var(--sheet);font-size:13px;font-weight:700;line-height:1.65;padding:0 9px;margin-bottom:6px;box-shadow:0 1px 0 var(--hair)}
+.p1{left:13%}.p2{left:38%}.p3{left:62%}.p4{left:87%}
+.loose .p1{left:38%;top:44%}.loose .p2{left:12%;top:68%}
+.loose .p3{left:87%;top:45%}.loose .p4{left:64%;top:67%}
+.together .ticket{visibility:hidden}
+.together .sign{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.person{transition:none}}
+.flow-header,.dial{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.flow-header{font-size:14px;color:var(--muted);flex-wrap:wrap}
+.flow-header b{font-size:16px;color:var(--green)}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:16px 0 12px}
+.barcol{display:grid;gap:3px;text-align:center;color:var(--muted);font-size:13px;min-width:0}
+.shaft{background:linear-gradient(to top,var(--hair) 1px,transparent 1px);height:144px;display:flex;flex-direction:column;align-items:center;justify-content:end}
+.shaft i{display:block;background:var(--green);width:min(64%,36px);border-radius:4px 4px 0 0}
+.shaft b{color:var(--ink);font-size:15px;font-weight:600;line-height:23px}
+.barcol:first-child .shaft i{background:var(--muted)}
+.barcol:last-child .shaft i{background:var(--rust)}
+.barcol:last-child .shaft b{color:var(--rust);font-weight:700}
+.barcol span:last-child{font-size:12px;white-space:nowrap}
+.dial{padding-top:15px;border-top:1px solid var(--hair);font-size:15px}
+input[type=range]{display:block;width:100%;accent-color:var(--green);margin:0;height:38px}
+.ticks{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;padding:0 4px;margin:-2px 0 12px}
+.schedule{width:100%;border-collapse:separate;border-spacing:5px 7px;table-layout:fixed;margin:12px 0 8px;text-align:center}
+.schedule th{font-weight:550;font-size:14px;color:var(--muted)}
+.schedule th:first-child{text-align:left;width:24%;line-height:1.5}
+.schedule td{padding:15px 4px;font-size:16px;line-height:1.5;border-radius:8px}
+.schedule td small{display:block;font-size:13px}
+.lin{background:var(--soft);color:var(--green)}
+.xia{background:var(--warm);color:var(--rust)}
+.lost{background:repeating-linear-gradient(135deg,transparent,transparent 5px,var(--hair) 5px,var(--hair) 6px);color:var(--ink)}
+.lost span{display:inline-block;padding:2px 6px;border-radius:5px;background:var(--sheet)}
+.people{font-size:15px;margin:16px 0 4px;border-top:1px solid var(--hair);padding-top:14px}
+.people b:first-child{color:var(--green)}.people b:last-child{color:var(--rust)}
+section+section{margin-top:25px}
+@media (max-width:820px){.spread{grid-template-columns:1fr;gap:16px}main{width:min(92%,670px)}aside{padding:4px 2px}details{margin-top:16px}nav{margin:16px 0 23px}h1{margin-top:21px}}
+@media (max-width:510px){
+  body{font-size:15px}main{width:90%;padding-top:20px}header{gap:9px;padding-bottom:11px}header span{font-size:12px}
+  nav a{font-size:14px;gap:5px;padding:13px 0}nav small{font-size:14px}
+  figure{padding:16px 13px;border-radius:13px}legend{font-size:14px;width:4em}
+  .choice span{font-size:14px;padding-inline:2px}fieldset{gap:8px}
+  .intro{margin-bottom:15px}.scene{min-height:191px;margin-bottom:16px}
+  .schedule{border-spacing:3px 6px}.schedule th{font-size:13px}.schedule td{font-size:14px}.schedule td small{font-size:12px}
+  .bars{gap:2px}.barcol{font-size:12px}.barcol span:last-child{font-size:11px}
+  .person svg{width:44px}.person b{font-size:13px}.person .ticket{font-size:12px}
+  aside p{font-size:15px}h3{margin:6px 0 8px}.note{margin-top:12px;padding-top:12px}
+}
+input[type=range]:focus-visible{outline-offset:-2px}
+@media (max-width:370px){h1{font-size:27px}nav small,header span:last-child{display:none}.schedule td{padding:12px 1px}.person svg{width:40px}}
+@media print{body{font-size:11pt}main{width:100%}nav,fieldset,.dial,input,.ticks{display:none!important}section[hidden]{display:block!important}section{break-inside:avoid;page-break-inside:avoid}.spread{grid-template-columns:1.4fr 1fr}*{print-color-adjust:exact}}
+</style>
+<noscript><style>fieldset,.dial,.ticks,input[type=range]{display:none}</style></noscript>
+</head>
+<body>
+<main>
+  <header>
+    <svg class="logo" viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+      <circle cx="7" cy="18" r="5"/><circle cx="20" cy="13" r="5"/><circle cx="33" cy="8" r="5" fill="currentColor"/>
+      <path d="M2 30l36-14"/>
+    </svg>
+    <b>理解万物</b><span>／　思想实验</span><span>展馆门前</span>
+  </header>
+  <h1>排队，究竟在排什么？</h1>
+  <p class="lead">在同一座展馆里，改一改站位、检票速度和入场规则，看看答案怎样变化。</p>
+  <nav aria-label="选择问题">
+    <a href="#meaning"><small>01</small>什么算排队</a>
+    <a href="#flow"><small>02</small>队为何变长</a>
+    <a href="#fairness"><small>03</small>谁该先进</a>
+  </nav>
+  <section id="meaning" aria-labelledby="meaning-q">
+    <h2 id="meaning-q">没站成一排，还算排队吗？</h2>
+    <p class="intro">四个人都在等展馆开门。试着只改站位，再只改入场方式。</p>
+    <div class="spread">
+      <figure>
+        <div class="scene loose" id="scene" role="img" aria-label="四个人分散等候，按号码轮流入场。小林持一号票，排在第一位。">
+          <p class="sign" id="sign">下一位　01 号</p>
+          <div class="person p1"><span class="ticket">01</span>
+            <svg viewBox="0 0 68 66" aria-hidden="true">
+              <path d="M5 62Q7 37 34 37T63 62Z" fill="currentColor"/>
+              <circle cx="34" cy="22" r="15" fill="var(--sheet)" stroke="currentColor" stroke-width="2"/>
+              <path d="M17 24Q14 5 33 5T51 23Q38 21 30 13Q27 21 17 24" fill="currentColor"/>
+              <path d="M24 40l10 11 10-11" fill="var(--sheet)"/>
+              <path d="M29 24v2m10-2v2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            </svg><b>小林</b>
+          </div>
+          <div class="person p2"><span class="ticket">02</span>
+            <svg viewBox="0 0 68 66" aria-hidden="true">
+              <path d="M12 42Q6 5 34 5T56 42Z" fill="currentColor"/>
+              <path d="M7 62Q10 37 34 37T61 62Z" fill="currentColor"/>
+              <circle cx="34" cy="23" r="15" fill="var(--sheet)" stroke="currentColor" stroke-width="2"/>
+              <path d="M18 21Q17 6 34 6Q51 8 51 26L38 16Q32 23 18 21" fill="currentColor"/>
+              <path d="M29 25v2m10-2v2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M18 46l16 8 16-8" fill="none" stroke="var(--sheet)" stroke-width="2"/>
+            </svg><b>小夏</b>
+          </div>
+          <div class="person p3"><span class="ticket">03</span>
+            <svg viewBox="0 0 68 66" aria-hidden="true">
+              <path d="M5 62Q7 37 34 37T63 62Z" fill="currentColor"/>
+              <circle cx="34" cy="23" r="15" fill="var(--sheet)" stroke="currentColor" stroke-width="2"/>
+              <path d="M17 19Q18 4 35 4T51 19H15M17 18H8V15H28" fill="currentColor"/>
+              <g fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="27" cy="25" r="5"/><circle cx="41" cy="25" r="5"/><path d="M32 25h4"/>
+              </g>
+              <path d="M21 41v21m26-21v21" stroke="var(--sheet)" stroke-width="2"/>
+            </svg><b>阿川</b>
+          </div>
+          <div class="person p4"><span class="ticket">04</span>
+            <svg viewBox="0 0 68 66" aria-hidden="true">
+              <circle cx="45" cy="9" r="8" fill="currentColor"/>
+              <path d="M7 62Q10 37 34 37T61 62Z" fill="currentColor"/>
+              <circle cx="34" cy="23" r="15" fill="var(--sheet)" stroke="currentColor" stroke-width="2"/>
+              <path d="M18 25Q15 4 33 5T50 26L43 16Q30 22 18 25" fill="currentColor"/>
+              <path d="M29 26v2m10-2v2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M24 40q10 15 20 0" fill="none" stroke="var(--sheet)" stroke-width="2"/>
+            </svg><b>阿禾</b>
+          </div>
+        </div>
+        <fieldset><legend>站位</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="place" value="line"><span>站成一排</span></label>
+            <label class="choice"><input type="radio" name="place" value="loose" checked><span>分散等候</span></label>
+          </div>
+        </fieldset>
+        <fieldset><legend>入场方式</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="entry" value="ticket" checked><span>按号轮流</span></label>
+            <label class="choice"><input type="radio" name="entry" value="all"><span>同时入场</span></label>
+          </div>
+        </fieldset>
+        <figcaption>这里说的“排队”指等待轮到自己。四人都可同时入场时，没有先后之分。</figcaption>
+      </figure>
+      <aside>
+        <div class="kicker">判断的依据</div>
+        <div aria-live="polite" aria-atomic="true">
+          <h3 id="verdict">人散了，顺序还在。</h3>
+          <p id="meaning-text">小林拿着 01 号，即使坐在角落也先进去。号码保留了每个人的次序，所以这四个人仍在排队。</p>
+        </div>
+        <p class="note"><b>再想一步。</b>一排人站好拍合照，有队形，却没有谁要等前一个人拍完。只看站位，既会漏掉叫号等候，也会把合影误认成轮候。</p>
+      </aside>
+    </div>
+    <details>
+      <summary>为什么要分两次改条件？</summary>
+      <p>“少了它还算吗？”在问必要性。“有了它就算吗？”在问充分性。分散叫号推翻了第一个猜想，站成一排却同时入场推翻了第二个。二者合起来说明，站成一排既非轮候的必要条件，也非充分条件。</p>
+      <p>这只检验了“站成一排”这个特征。日常说“排队合影”时，“排队”也可以侧重队形。参看<a href="https://plato.stanford.edu/entries/mohist-canons/" target="_blank" rel="noopener noreferrer">《墨经》的判别标准</a>与<a href="https://plato.stanford.edu/entries/wittgenstein/" target="_blank" rel="noopener noreferrer">维特根斯坦对词语用法的讨论</a>。</p>
+    </details>
+  </section>
+  <section id="flow" aria-labelledby="flow-q">
+    <h2 id="flow-q">检票口一直在忙，队怎么还在变长？</h2>
+    <p class="intro">开门时有 4 人等候。之后 6 分钟又来了 24 人。试着让检票速度赶上来人的速度。</p>
+    <div class="spread">
+      <figure>
+        <div class="flow-header"><b>等候人数</b><span>每分钟结束时统计</span></div>
+        <div class="bars" id="bars" role="img" aria-label="起初有 4 人，每分钟来 4 人，放行 3 人。等候人数逐分钟递增为 5、6、7、8、9、10 人。">
+          <div class="barcol"><div class="shaft"><b>4</b><i style="height:20%"></i></div><span>开门</span><span>新到</span></div>
+          <div class="barcol"><div class="shaft"><b>5</b><i style="height:25%"></i></div><span>1 分</span><span>+4</span></div>
+          <div class="barcol"><div class="shaft"><b>6</b><i style="height:30%"></i></div><span>2 分</span><span>+4</span></div>
+          <div class="barcol"><div class="shaft"><b>7</b><i style="height:35%"></i></div><span>3 分</span><span>+4</span></div>
+          <div class="barcol"><div class="shaft"><b>8</b><i style="height:40%"></i></div><span>4 分</span><span>+4</span></div>
+          <div class="barcol"><div class="shaft"><b>9</b><i style="height:45%"></i></div><span>5 分</span><span>+4</span></div>
+          <div class="barcol"><div class="shaft"><b>10</b><i style="height:50%"></i></div><span>6 分</span><span>+4</span></div>
+        </div>
+        <div class="dial"><label for="capacity">每分钟最多放行</label><output for="capacity" id="capacity-out">3 人</output></div>
+        <input type="range" id="capacity" min="2" max="6" value="3" step="1" aria-valuetext="3 人">
+        <div class="ticks" aria-hidden="true"><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+        <fieldset><legend>来人节奏</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="rhythm" value="even" checked><span>每分钟 4 人</span></label>
+            <label class="choice"><input type="radio" name="rhythm" value="burst"><span>每 2 分钟 8 人</span></label>
+          </div>
+        </fieldset>
+        <figcaption>假设每分钟先到人再检票，无人中途离开。空闲时没用掉的名额无法留给下一分钟。</figcaption>
+      </figure>
+      <aside>
+        <div class="kicker">第 6 分钟结束时</div>
+        <div aria-live="polite" aria-atomic="true">
+          <h3 id="flow-result">还剩 10 人，比开门时多 6 人。</h3>
+          <p id="flow-text">每分钟来 4 人，只能放行 3 人。多出来的 1 人要留到下一分钟。这样累积 6 次，4 人就变成了 10 人。</p>
+          <p class="note" id="flow-check">最后一分钟，原有 9 人，新到 4 人，放行 3 人，剩下 10 人。</p>
+        </div>
+      </aside>
+    </div>
+    <details>
+      <summary>平均每分钟来 4 人，为什么每分钟能放行 5 人也会有积压？</summary>
+      <p>把速度调到每分钟 5 人，再切换来人节奏。均匀到达时，第 4 分钟末积压清零。若在第 2、4、6 分钟各来 8 人，最后一批人到达时最多只能放行 5 人，仍有 3 人要等。总人数相同，先前的空闲时间帮不了最后一批人。</p>
+      <p><strong>下一分钟末等候人数 = max(0，现有等候人数 + 新到人数 − 每分钟放行上限)。</strong> 这套假设也能解释打印机前积压的任务。要判断某个真实检票口的瓶颈，还需分别观察到达和放行记录。参看<a href="https://plato.stanford.edu/entries/causation-mani/" target="_blank" rel="noopener noreferrer">因果与干预</a>。</p>
+    </details>
+  </section>
+  <section id="fairness" aria-labelledby="fairness-q">
+    <h2 id="fairness-q">先到的人，就该先进去吗？</h2>
+    <p class="intro">展馆有两场单人体验，各 5 分钟。小林先到，两场都行。小夏后到，要赶车。你会定哪条规则？</p>
+    <div class="spread">
+      <figure>
+        <fieldset><legend>小夏离场</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="leave" value="early" checked><span>10:05</span></label>
+            <label class="choice"><input type="radio" name="leave" value="late"><span>10:10</span></label>
+          </div>
+        </fieldset>
+        <p class="people"><b>小林</b> 09:50 到　　<b>小夏</b> 09:58 到</p>
+        <table class="schedule" aria-label="两条规则下的入场安排">
+          <thead><tr><th scope="col">规则</th><th scope="col">10:00 开始</th><th scope="col">10:05 开始</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">按到达<br>次序</th><td class="lin">小林<small>等 10 分钟</small></td><td id="fifo2" class="lost"><span>空位<small>小夏已离开</small></span></td></tr>
+            <tr><th scope="row">尽量让<br>两人参加</th><td id="flex1" class="xia">小夏<small>等 2 分钟</small></td><td id="flex2" class="lin">小林<small>等 15 分钟</small></td></tr>
+          </tbody>
+        </table>
+        <figcaption>每人限一次，结束时间不能晚于离场时间。第二条规则下，仅当小夏赶不上第二场时，才让她先去。</figcaption>
+      </figure>
+      <aside>
+        <div class="kicker">谁承担了代价</div>
+        <div aria-live="polite" aria-atomic="true">
+          <h3 id="fair-result">小林多等 5 分钟，小夏就能赶上。</h3>
+          <p id="fair-text">按先后次序，小林如愿先进去，小夏却会错过唯一能参加的场次。交换次序能让两人都参加，额外的等待就由小林承担。</p>
+        </div>
+        <p class="note"><b>我的取舍。</b>若离开时间可以核实，我会事先规定，只有换位能让两人都参加、且先到者愿意时，才交换次序。这样保留小林的选择，也接受他拒绝后可能空出一个名额。</p>
+      </aside>
+    </div>
+    <details>
+      <summary>一张时间表能告诉我们什么，又少了什么？</summary>
+      <p>时间表能算出谁多等多久，却无法替人决定“早到应当优先”和“尽量让人都有机会”哪个原则更重要。先讲清你愿意保护什么，再换个位置想想自己会接受哪些例外。</p>
+      <p>若小林等完第二场也会错过末班车，原先支持互换的理由还剩多少？这种用个案检验原则、也用原则反思直觉的方法，可参看<a href="https://plato.stanford.edu/entries/reflective-equilibrium/" target="_blank" rel="noopener noreferrer">反思平衡</a>与<a href="https://plato.stanford.edu/entries/hume-moral/" target="_blank" rel="noopener noreferrer">实然和应然的讨论</a>。</p>
+    </details>
+  </section>
+</main>
+<script>
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const chosen = name => document.querySelector('input[name="' + name + '"]:checked').value;
+  const put = (id, text) => {byId(id).textContent = text};
+  const links = [...document.querySelectorAll('nav a')];
+  const sections = [...document.querySelectorAll('section')];
+  function show(hash) {
+    const match = links.find(link => link.hash === hash) || links[0];
+    links.forEach(link => {
+      if (link === match) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    });
+    sections.forEach(section => {section.hidden = '#' + section.id !== match.hash});
+  }
+  links.forEach(link => link.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    show(link.hash);
+    if (location.hash !== link.hash) {
+      try {history.replaceState(null,'',link.hash)} catch { /* The controls also work in an isolated viewer. */ }
+    }
+  }));
+  window.addEventListener('hashchange', () => show(location.hash));
+  show(location.hash);
+
+  function updateMeaning() {
+    const loose = chosen('place') === 'loose';
+    const tickets = chosen('entry') === 'ticket';
+    const scene = byId('scene');
+    scene.classList.toggle('loose',loose);
+    scene.classList.toggle('together',!tickets);
+    scene.setAttribute('aria-label', (loose ? '四个人分散等候，' : '四个人站成一排，') +
+      (tickets ? '按号码轮流入场。小林持一号票，排在第一位。' : '所有人同时入场，不分先后。'));
+    put('sign',tickets ? '下一位　01 号' : '四人同时入场');
+    const [title, body] = tickets
+      ? (loose ? ['人散了，顺序还在。','小林拿着 01 号，即使坐在角落也先进去。号码保留了每个人的次序，所以这四个人仍在排队。']
+               : ['站位和顺序恰好一致。','四个人排成一行，号码也从小到大。只看这一幕，分不清站位和号码哪个决定了顺序。试试把人分散开。'])
+      : (loose ? ['都在等，没人需要等别人。','四个人等的是同一扇门打开。开门后可以同时进场，每个人都不用等前面的人先走。这里有等待，却没有轮候。']
+               : ['有队形，却没有轮候。','四个人恰好站成一排。开门后大家都能同时进去，站在最前面并没有优先权。由此可见，站成一排还不足以说明有人在轮候。']);
+    put('verdict',title);
+    put('meaning-text',body);
+  }
+  function updateFlow() {
+    const limit = byId('capacity').valueAsNumber;
+    const even = chosen('rhythm') === 'even';
+    const arriving = even ? [4,4,4,4,4,4] : [0,8,0,8,0,8];
+    const waits = [4];
+    arriving.forEach((n,k) => waits.push(Math.max(0,waits[k] + n - limit)));
+    const last = waits[6];
+    const change = last - waits[0];
+    put('capacity-out',limit + ' 人');
+    byId('capacity').setAttribute('aria-valuetext',limit + ' 人');
+    byId('bars').querySelectorAll('.barcol').forEach((col,k) => {
+      col.querySelector('b').textContent = waits[k];
+      col.querySelector('i').style.height = (waits[k] * 5) + '%';
+      if (k) col.lastElementChild.textContent = '+' + arriving[k-1];
+    });
+    byId('bars').setAttribute('aria-label','开门时有 4 人。每分钟新到 ' + arriving.join('、') +
+      ' 人。每分钟末等候人数依次为 ' + waits.slice(1).join('、') + ' 人。');
+    put('flow-result',last === 0 ? '第 6 分钟末，队伍已清空。' :
+      '还剩 ' + last + ' 人，' + (change === 0 ? '和开门时一样。' : '比开门时' +
+      (change > 0 ? '多 ' : '少 ') + Math.abs(change) + ' 人。'));
+    let note;
+    if (!even) {
+      const base = Math.max(0,4 + 6 * (4 - limit));
+      note = '每隔两分钟集中来 8 人，等候人数先降后升。';
+      note += last > base
+        ? '如果人均匀到达，这时队伍已经清空。前一分钟空着的检票能力没法挪给这一批人。'
+        : '改为每分钟来 4 人，最后人数相同，但中间经历的排队情况不同。';
+    } else if (limit < 4) {
+      note = '每分钟来 4 人，只能放行 ' + limit + ' 人。多出来的 ' + (4-limit) +
+        ' 人要留到下一分钟。这样累积 6 次，4 人就变成了 ' + last + ' 人。';
+    } else if (limit === 4) {
+      note = '每分钟来 4 人，也放行 4 人。队伍一直在往前走，人数却保持不变。要消化开门前的积压，还需要额外的检票能力。';
+    } else {
+      note = '每分钟多出的 ' + (limit-4) + ' 个名额可以消化积压。第 ' + waits.indexOf(0) +
+        ' 分钟末，队伍第一次清空。试着保持速度，把来人节奏改为成批到达。';
+    }
+    put('flow-text',note);
+    put('flow-check','最后一分钟，原有 ' + waits[5] + ' 人，新到 ' + arriving[5] + ' 人，放行 ' +
+       (waits[5] + arriving[5] - last) + ' 人，剩下 ' + last + ' 人。');
+  }
+  function updateFairness() {
+    const early = chosen('leave') === 'early';
+    const cells = {
+      lin:['lin','小林','等 10 分钟'], delayed:['lin','小林','等 15 分钟'],
+      xia:['xia','小夏','等 7 分钟'], first:['xia','小夏','等 2 分钟'],
+      empty:['lost','空位','小夏已离开']
+    };
+    function fill(id,key) {
+      const [style, name, wait] = cells[key];
+      const who = document.createElement('span');
+      const detail = document.createElement('small');
+      detail.textContent = wait;
+      who.append(name,detail);
+      byId(id).className = style;
+      byId(id).replaceChildren(who);
+    }
+    fill('fifo2',early ? 'empty' : 'xia');
+    fill('flex1',early ? 'first' : 'lin');
+    fill('flex2',early ? 'delayed' : 'xia');
+    put('fair-result',early ? '小林多等 5 分钟，小夏就能赶上。' : '两条规则给出相同的顺序。');
+    put('fair-text',early
+      ? '按先后次序，小林如愿先进去，小夏却会错过唯一能参加的场次。交换次序能让两人都参加，额外的等待就由小林承担。'
+      : '小夏可以待到 10:10，正好参加第二场。尊重到达次序与让两人都有机会，这次可以同时做到。结果相同，两条原则的理由仍然不同。');
+  }
+  document.querySelectorAll('input[type=radio]').forEach(input => {
+    input.addEventListener('change',({place:updateMeaning,entry:updateMeaning,rhythm:updateFlow,leave:updateFairness})[input.name]);
+  });
+  byId('capacity').addEventListener('input',updateFlow);
+  updateMeaning(); updateFlow(); updateFairness();
+})();
+</script>
+</body>
+</html>
